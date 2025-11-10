@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Edit, Trash2, Eye } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import EventForm from "@/components/EventForm";
+import { FeedbackDisplay } from "@/components/FeedbackDisplay";
 
 interface Event {
   id: string;
@@ -25,6 +27,8 @@ const AdminEvents = () => {
   const [events, setEvents] = useState<Event[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [feedbackEventId, setFeedbackEventId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -156,6 +160,29 @@ const AdminEvents = () => {
                       >
                         <Eye className="h-4 w-4" />
                       </Button>
+                      <Dialog open={showFeedback && feedbackEventId === event.id} onOpenChange={(open) => {
+                        setShowFeedback(open);
+                        if (!open) setFeedbackEventId(null);
+                      }}>
+                        <DialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setFeedbackEventId(event.id);
+                              setShowFeedback(true);
+                            }}
+                          >
+                            <MessageSquare className="h-4 w-4" />
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                          <DialogHeader>
+                            <DialogTitle>Feedback for {event.title}</DialogTitle>
+                          </DialogHeader>
+                          <FeedbackDisplay eventId={event.id} />
+                        </DialogContent>
+                      </Dialog>
                       <Button
                         variant="outline"
                         size="sm"

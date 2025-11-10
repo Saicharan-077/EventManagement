@@ -30,7 +30,7 @@ const CertificateGenerator = ({ eventTitle, eventDate, club, participantName = "
     setDownloading(true);
     try {
       // Check if user is registered for the event
-      const response = await fetch(`http://localhost:5000/api/events/${eventId}/registration-status`, {
+      const response = await fetch(`/api/events/${eventId}/registration-status`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -48,7 +48,7 @@ const CertificateGenerator = ({ eventTitle, eventDate, club, participantName = "
       }
 
       // Get user info for certificate
-      const userResponse = await fetch('http://localhost:5000/auth/profile', {
+      const userResponse = await fetch('/auth/profile', {
         headers: {
           'Authorization': `Bearer ${token}`,
         },

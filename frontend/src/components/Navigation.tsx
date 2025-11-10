@@ -1,18 +1,21 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, Settings, LogOut, User, Bell } from "lucide-react";
+import { Menu, X, Settings, LogOut, User } from "lucide-react";
 import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged, signOut } from "firebase/auth";
+import NotificationDropdown from "./NotificationDropdown";
+import { ThemeSelector } from "./ThemeSelector";
 
 const Navigation = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
+
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -46,7 +49,7 @@ const Navigation = () => {
     await signOut(auth);
     setUser(null);
     setIsAdmin(false);
-    setUnreadNotifications(0);
+
     toast({ title: "Logged out", description: "You have been successfully logged out" });
     navigate("/");
   };
@@ -72,8 +75,8 @@ const Navigation = () => {
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2">
             <div className="text-2xl font-bold">
-              <span className="text-primary">VNR</span>{" "}
-              <span className="text-secondary">VJIET</span>
+              <span className="text-primary">Campus</span>{" "}
+              <span className="text-secondary">Events</span>
             </div>
           </Link>
 
@@ -95,47 +98,65 @@ const Navigation = () => {
               </Link>
             ))}
             {user ? (
-              <>
-                <Link to="/profile">
-                  <Button variant="outline" size="sm" className="relative">
-                    <Bell className="mr-2 h-4 w-4" />
-                    Notifications
-                    {unreadNotifications > 0 && (
-                      <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
-                        {unreadNotifications}
-                      </Badge>
-                    )}
-                  </Button>
-                </Link>
-                <Link to="/profile">
-                  <Button variant="outline" size="sm">
-                    <User className="mr-2 h-4 w-4" />
-                    Profile
-                  </Button>
-                </Link>
-                {isAdmin && (
-                  <Link to="/admin/events">
-                    <Button variant="outline" size="sm">
-                      <Settings className="mr-2 h-4 w-4" />
-                      Manage Events
+              <div className="flex items-center space-x-3">
+                <ThemeSelector />
+                <NotificationDropdown userId={user.id} />
+                
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                      <Avatar className="h-10 w-10">
+                        <AvatarImage src={user.avatar} alt={user.name} />
+                        <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white">
+                          {user.name.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
                     </Button>
-                  </Link>
-                )}
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleLogout}
-                >
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Logout
-                </Button>
-              </>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-56" align="end" forceMount>
+                    <div className="flex items-center justify-start gap-2 p-2">
+                      <div className="flex flex-col space-y-1 leading-none">
+                        <p className="font-medium">{user.name}</p>
+                        <p className="w-[200px] truncate text-sm text-muted-foreground">
+                          {user.email}
+                        </p>
+                      </div>
+                    </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link to="/profile" className="cursor-pointer">
+                        <User className="mr-2 h-4 w-4" />
+                        Profile
+                      </Link>
+                    </DropdownMenuItem>
+                    {isAdmin && (
+                      <DropdownMenuItem asChild>
+                        <Link to="/admin/events" className="cursor-pointer">
+                          <Settings className="mr-2 h-4 w-4" />
+                          Manage Events
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="cursor-pointer text-red-600 focus:text-red-600"
+                      onClick={handleLogout}
+                    >
+                      <LogOut className="mr-2 h-4 w-4" />
+                      Logout
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             ) : (
-              <Link to="/login">
-                <Button variant="secondary" size="sm">
-                  Login
-                </Button>
-              </Link>
+              <div className="flex items-center space-x-3">
+                <ThemeSelector />
+                <Link to="/login">
+                  <Button variant="secondary" size="sm">
+                    Login
+                  </Button>
+                </Link>
+              </div>
             )}
           </div>
 
@@ -171,25 +192,40 @@ const Navigation = () => {
                 </Link>
               ))}
               {user ? (
-                <>
+                <div className="space-y-3">
+                  <div className="flex items-center space-x-3 p-3 bg-muted/50 rounded-lg">
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={user.avatar} alt={user.name} />
+                      <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white">
+                        {user.name.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{user.name}</p>
+                      <p className="text-sm text-muted-foreground truncate">{user.email}</p>
+                    </div>
+                  </div>
+                  
                   <Link to="/profile" onClick={() => setIsMobileMenuOpen(false)}>
-                    <Button variant="outline" size="sm" className="w-full">
+                    <Button variant="outline" size="sm" className="w-full justify-start">
                       <User className="mr-2 h-4 w-4" />
                       Profile
                     </Button>
                   </Link>
+                  
                   {isAdmin && (
                     <Link to="/admin/events" onClick={() => setIsMobileMenuOpen(false)}>
-                      <Button variant="outline" size="sm" className="w-full">
+                      <Button variant="outline" size="sm" className="w-full justify-start">
                         <Settings className="mr-2 h-4 w-4" />
                         Manage Events
                       </Button>
                     </Link>
                   )}
+                  
                   <Button
                     variant="destructive"
                     size="sm"
-                    className="w-full"
+                    className="w-full justify-start"
                     onClick={() => {
                       handleLogout();
                       setIsMobileMenuOpen(false);
@@ -198,10 +234,10 @@ const Navigation = () => {
                     <LogOut className="mr-2 h-4 w-4" />
                     Logout
                   </Button>
-                </>
+                </div>
               ) : (
                 <Link to="/login" onClick={() => setIsMobileMenuOpen(false)}>
-                  <Button variant="secondary" size="sm" className="w-full">
+                  <Button variant="secondary" size="sm" className="w-full justify-start">
                     Login
                   </Button>
                 </Link>

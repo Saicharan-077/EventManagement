@@ -35,7 +35,7 @@ const Events = () => {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const response = await fetch('http://localhost:5000/api/events', {
+      const response = await fetch('/api/events', {
         headers,
       });
       const data = await response.json();
@@ -87,7 +87,7 @@ const Events = () => {
         toast({ title: "Login required", description: "Please login to register", variant: "destructive" });
         return;
       }
-      const resp = await fetch(`http://localhost:5000/api/events/${eventId}/register`, {
+      const resp = await fetch(`/api/events/${eventId}/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -172,12 +172,11 @@ const Events = () => {
                       className="animate-fade-in-up"
                       style={{ animationDelay: `${index * 0.05}s` }}
                     >
-                      <EventCard {...event} />
-                      <div className="mt-3">
-                        <Button variant="secondary" className="w-full" onClick={() => registerFor(String(event.id))}>
-                          REGISTER
-                        </Button>
-                      </div>
+                      <EventCard 
+                        {...event} 
+                        isRegistered={event.isRegistered}
+                        registrationStatus={event.registrationStatus}
+                      />
                     </div>
                   ))}
                 </div>
@@ -197,7 +196,11 @@ const Events = () => {
                       className="animate-fade-in-up"
                       style={{ animationDelay: `${index * 0.05}s` }}
                     >
-                      <EventCard {...event} />
+                      <EventCard 
+                        {...event} 
+                        isRegistered={event.isRegistered}
+                        registrationStatus={event.registrationStatus}
+                      />
                     </div>
                   ))}
                 </div>

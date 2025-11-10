@@ -43,7 +43,7 @@ const Login = () => {
     try {
       const upsertBackend = async (user: any) => {
         try {
-          const resp = await fetch('http://localhost:5000/auth/firebase', {
+          const resp = await fetch('/auth/firebase', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -126,7 +126,7 @@ const Login = () => {
         });
       }
       try {
-        const resp = await fetch('http://localhost:5000/auth/firebase', {
+        const resp = await fetch('/auth/firebase', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

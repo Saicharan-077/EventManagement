@@ -39,13 +39,13 @@ router.get('/profile', authenticateToken, (req, res) => {
         });
       }
 
-      // Get notifications
+      // Get notifications (increased limit and better ordering)
       db.all(`
         SELECT id, title, message, type, read, created_at
         FROM notifications
         WHERE user_id = ?
-        ORDER BY created_at DESC
-        LIMIT 20
+        ORDER BY read ASC, created_at DESC
+        LIMIT 50
       `, [userId], (err, notifications) => {
         if (err) {
           return res.status(500).json({
@@ -91,6 +91,29 @@ router.put('/notifications/:id/read', authenticateToken, (req, res) => {
       res.json({
         success: true,
         message: 'Notification marked as read'
+      });
+    }
+  );
+});
+
+// Mark all notifications as read
+router.put('/notifications/mark-all-read', authenticateToken, (req, res) => {
+  const userId = req.user.id;
+
+  db.run(
+    'UPDATE notifications SET read = 1 WHERE user_id = ? AND read = 0',
+    [userId],
+    function(err) {
+      if (err) {
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to update notifications'
+        });
+      }
+
+      res.json({
+        success: true,
+        message: `${this.changes} notifications marked as read`
       });
     }
   );
@@ -172,6 +195,29 @@ router.get('/certificate/:eventId', authenticateToken, (req, res) => {
   });
 });
 
+// Get unread notification count
+router.get('/notifications/unread-count', authenticateToken, (req, res) => {
+  const userId = req.user.id;
+
+  db.get(
+    'SELECT COUNT(*) as count FROM notifications WHERE user_id = ? AND read = 0',
+    [userId],
+    (err, result) => {
+      if (err) {
+        return res.status(500).json({
+          success: false,
+          message: 'Failed to fetch unread count'
+        });
+      }
+
+      res.json({
+        success: true,
+        count: result.count || 0
+      });
+    }
+  );
+});
+
 // Get user's event statistics
 router.get('/stats', authenticateToken, (req, res) => {
   const userId = req.user.id;
@@ -214,6 +260,58 @@ router.get('/stats', authenticateToken, (req, res) => {
         upcomingEvents
       });
     });
+  });
+});
+
+// Create sample notifications for testing
+router.post('/notifications/create-sample', authenticateToken, (req, res) => {
+  const userId = req.user.id;
+  const { v4: uuidv4 } = require('uuid');
+  
+  const sampleNotifications = [
+    {
+      id: uuidv4(),
+      title: 'Welcome to VNR VJIET Events!',
+      message: 'Thank you for joining our event management platform. Stay tuned for exciting events!',
+      type: 'success'
+    },
+    {
+      id: uuidv4(),
+      title: 'New Event: CodeSprint 2025',
+      message: 'A new tech event has been added. Register now to secure your spot!',
+      type: 'info'
+    },
+    {
+      id: uuidv4(),
+      title: 'Event Reminder',
+      message: 'Don\'t forget about the Cultural Fest happening tomorrow at APJ Audi.',
+      type: 'warning'
+    }
+  ];
+
+  let completed = 0;
+  const total = sampleNotifications.length;
+
+  sampleNotifications.forEach(notification => {
+    db.run(
+      'INSERT INTO notifications (id, user_id, title, message, type, read) VALUES (?, ?, ?, ?, ?, ?)',
+      [notification.id, userId, notification.title, notification.message, notification.type, false],
+      (err) => {
+        completed++;
+        if (completed === total) {
+          if (err) {
+            return res.status(500).json({
+              success: false,
+              message: 'Failed to create sample notifications'
+            });
+          }
+          res.json({
+            success: true,
+            message: 'Sample notifications created successfully'
+          });
+        }
+      }
+    );
   });
 });
 

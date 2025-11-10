@@ -83,6 +83,7 @@ const initDatabase = () => {
         registered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         status TEXT DEFAULT 'registered' CHECK (status IN ('registered', 'attended')),
         certificate_downloaded BOOLEAN DEFAULT FALSE,
+        registration_data TEXT,
         UNIQUE(user_id, event_id),
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
@@ -117,12 +118,39 @@ const initDatabase = () => {
       console.log('Notifications table ready');
     });
 
+    // Create event_feedback table
+    db.run(`
+      CREATE TABLE IF NOT EXISTS event_feedback (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+        feedback TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, event_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+      )
+    `, (err) => {
+      if (err) {
+        console.error('Error creating event_feedback table:', err.message);
+        reject(err);
+        return;
+      }
+      console.log('Event feedback table ready');
+    });
+
+    // Add registration_data column if it doesn't exist
+    db.run('ALTER TABLE registrations ADD COLUMN registration_data TEXT', () => {});
+
     // Create indexes for better performance
     db.run('CREATE INDEX IF NOT EXISTS idx_events_category ON events(category)');
     db.run('CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)');
     db.run('CREATE INDEX IF NOT EXISTS idx_registrations_user ON registrations(user_id)');
     db.run('CREATE INDEX IF NOT EXISTS idx_registrations_event ON registrations(event_id)');
     db.run('CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id)');
+    db.run('CREATE INDEX IF NOT EXISTS idx_feedback_user ON event_feedback(user_id)');
+    db.run('CREATE INDEX IF NOT EXISTS idx_feedback_event ON event_feedback(event_id)');
 
     // Insert default admin user if not exists
     const bcrypt = require('bcryptjs');

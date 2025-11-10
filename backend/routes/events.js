@@ -130,22 +130,37 @@ router.get('/:id', getUserFromToken, (req, res) => {
 
     event.rules = parseRules(event.rules);
 
-    // If user is logged in, check registration status
+    // If user is logged in, check registration and feedback status
     if (req.user) {
       db.get(
         'SELECT status FROM registrations WHERE user_id = ? AND event_id = ?',
         [req.user.id, id],
         (err, registration) => {
-          const eventWithReg = {
-            ...event,
-            isRegistered: !!registration,
-            registrationStatus: registration ? registration.status : null
-          };
+          if (err) {
+            return res.status(500).json({
+              success: false,
+              message: 'Database error'
+            });
+          }
 
-          res.json({
-            success: true,
-            event: eventWithReg
-          });
+          // Check if user has provided feedback
+          db.get(
+            'SELECT id FROM event_feedback WHERE user_id = ? AND event_id = ?',
+            [req.user.id, id],
+            (err, feedback) => {
+              const eventWithReg = {
+                ...event,
+                isRegistered: !!registration,
+                registrationStatus: registration ? registration.status : null,
+                hasFeedback: !!feedback
+              };
+
+              res.json({
+                success: true,
+                event: eventWithReg
+              });
+            }
+          );
         }
       );
     } else {
@@ -278,6 +293,15 @@ router.delete('/:id', authenticateToken, requireRole(['admin']), (req, res) => {
 router.post('/:id/register', authenticateToken, (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
+  const { name, email, phone, rollNumber, branch, year, additionalInfo } = req.body;
+
+  // Validate required fields
+  if (!name || !email || !phone) {
+    return res.status(400).json({
+      success: false,
+      message: 'Name, email, and phone are required'
+    });
+  }
 
   // Check if event exists and get event details
   db.get('SELECT id, title, date FROM events WHERE id = ?', [id], (err, event) => {
@@ -295,10 +319,11 @@ router.post('/:id/register', authenticateToken, (req, res) => {
       });
     }
 
-    // Check if event is in the past
+    // Check if event date has passed
     const eventDate = new Date(event.date);
-    const now = new Date();
-    if (eventDate < now) {
+    const currentDate = new Date();
+    
+    if (eventDate < currentDate) {
       return res.status(400).json({
         success: false,
         message: 'Cannot register for past events'
@@ -321,10 +346,20 @@ router.post('/:id/register', authenticateToken, (req, res) => {
         });
       }
 
-      // Register user
+      // Register user with additional data
+      const registrationData = JSON.stringify({
+        name,
+        email,
+        phone,
+        rollNumber: rollNumber || '',
+        branch: branch || '',
+        year: year || '',
+        additionalInfo: additionalInfo || ''
+      });
+
       db.run(
-        'INSERT INTO registrations (id, user_id, event_id) VALUES (?, ?, ?)',
-        [uuidv4(), userId, id],
+        'INSERT INTO registrations (id, user_id, event_id, registration_data) VALUES (?, ?, ?, ?)',
+        [uuidv4(), userId, id, registrationData],
         function(err) {
           if (err) {
             return res.status(500).json({
@@ -333,12 +368,35 @@ router.post('/:id/register', authenticateToken, (req, res) => {
             });
           }
 
-          // Create notification
-          db.run(
-            'INSERT INTO notifications (id, user_id, title, message, type) VALUES (?, ?, ?, ?, ?)',
-            [uuidv4(), userId, 'Event Registration', `Successfully registered for event: ${event.title}`, 'success'],
-            () => {} // Ignore errors for notifications
-          );
+          // Create multiple notifications
+          const notifications = [
+            {
+              id: uuidv4(),
+              title: '🎉 Registration Successful!',
+              message: `You've successfully registered for "${event.title}". Check your email for confirmation details.`,
+              type: 'success'
+            },
+            {
+              id: uuidv4(),
+              title: '📅 Event Reminder',
+              message: `Don't forget about "${event.title}" on ${event.date}. Mark your calendar!`,
+              type: 'info'
+            },
+            {
+              id: uuidv4(),
+              title: '💡 What to Expect',
+              message: `Get ready for an amazing experience at "${event.title}". Bring your enthusiasm and be prepared to learn!`,
+              type: 'info'
+            }
+          ];
+
+          notifications.forEach(notification => {
+            db.run(
+              'INSERT INTO notifications (id, user_id, title, message, type) VALUES (?, ?, ?, ?, ?)',
+              [notification.id, userId, notification.title, notification.message, notification.type],
+              () => {} // Ignore errors for notifications
+            );
+          });
 
           res.json({
             success: true,
@@ -394,6 +452,107 @@ router.get('/:id/registration-status', authenticateToken, (req, res) => {
       success: true,
       isRegistered: !!registration,
       registrationStatus: registration ? registration.status : null
+    });
+  });
+});
+
+// Submit feedback for event
+router.post('/:id/feedback', authenticateToken, (req, res) => {
+  const { id } = req.params;
+  const userId = req.user.id;
+  const { rating, feedback } = req.body;
+
+  // Validate input
+  if (!rating || rating < 1 || rating > 5) {
+    return res.status(400).json({
+      success: false,
+      message: 'Rating must be between 1 and 5'
+    });
+  }
+
+  // Check if user is registered for the event
+  db.get('SELECT id FROM registrations WHERE user_id = ? AND event_id = ?', [userId, id], (err, registration) => {
+    if (err) {
+      return res.status(500).json({
+        success: false,
+        message: 'Database error'
+      });
+    }
+
+    if (!registration) {
+      return res.status(403).json({
+        success: false,
+        message: 'You must be registered for this event to provide feedback'
+      });
+    }
+
+    // Check if feedback already exists
+    db.get('SELECT id FROM event_feedback WHERE user_id = ? AND event_id = ?', [userId, id], (err, existingFeedback) => {
+      if (err) {
+        return res.status(500).json({
+          success: false,
+          message: 'Database error'
+        });
+      }
+
+      if (existingFeedback) {
+        return res.status(400).json({
+          success: false,
+          message: 'You have already provided feedback for this event'
+        });
+      }
+
+      // Insert feedback
+      const feedbackId = uuidv4();
+      db.run(
+        'INSERT INTO event_feedback (id, user_id, event_id, rating, feedback) VALUES (?, ?, ?, ?, ?)',
+        [feedbackId, userId, id, rating, feedback || ''],
+        function(err) {
+          if (err) {
+            return res.status(500).json({
+              success: false,
+              message: 'Failed to submit feedback'
+            });
+          }
+
+          res.json({
+            success: true,
+            message: 'Feedback submitted successfully'
+          });
+        }
+      );
+    });
+  });
+});
+
+// Get event feedback (admin only)
+router.get('/:id/feedback', authenticateToken, requireRole(['admin']), (req, res) => {
+  const { id } = req.params;
+
+  db.all(`
+    SELECT ef.rating, ef.feedback, ef.created_at, u.name, u.email
+    FROM event_feedback ef
+    JOIN users u ON ef.user_id = u.id
+    WHERE ef.event_id = ?
+    ORDER BY ef.created_at DESC
+  `, [id], (err, feedbacks) => {
+    if (err) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to fetch feedback'
+      });
+    }
+
+    // Calculate average rating
+    const avgRating = feedbacks.length > 0 
+      ? feedbacks.reduce((sum, f) => sum + f.rating, 0) / feedbacks.length 
+      : 0;
+
+    res.json({
+      success: true,
+      feedback: feedbacks,
+      averageRating: Math.round(avgRating * 10) / 10,
+      totalFeedback: feedbacks.length
     });
   });
 });

@@ -9,14 +9,15 @@ const authRoutes = require('./routes/auth');
 const eventRoutes = require('./routes/events');
 const userRoutes = require('./routes/users');
 const { initDatabase } = require('./database/init');
+const { startNotificationScheduler } = require('./utils/notificationScheduler');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 6017;
 
 // Security middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.FRONTEND_URL || ['http://localhost:5173', 'http://localhost:8081', 'http://localhost:8080'],
+  origin: process.env.FRONTEND_URL || ['http://localhost:3017', 'http://localhost:5173', 'http://localhost:8081', 'http://localhost:8080'],
   credentials: true
 }));
 
@@ -67,6 +68,9 @@ const startServer = async () => {
   try {
     await initDatabase();
     console.log('Database initialized successfully');
+
+    // Start notification scheduler
+    startNotificationScheduler();
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
