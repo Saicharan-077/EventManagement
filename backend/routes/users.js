@@ -7,10 +7,12 @@ const router = express.Router();
 // Get user profile with registered events
 router.get('/profile', authenticateToken, (req, res) => {
   const userId = req.user.id;
+  console.log('Profile request for user ID:', userId);
 
   // Get user info
   db.get('SELECT id, email, name, role, profile_image, created_at FROM users WHERE id = ?', [userId], (err, user) => {
     if (err) {
+      console.error('Database error in profile route:', err);
       return res.status(500).json({
         success: false,
         message: 'Database error'
@@ -18,52 +20,74 @@ router.get('/profile', authenticateToken, (req, res) => {
     }
 
     if (!user) {
-      return res.status(404).json({
+      console.error('User not found for ID:', userId);
+      // Try to find user by email as fallback
+      db.get('SELECT id, email, name, role, profile_image, created_at FROM users WHERE email = ?', [req.user.email], (emailErr, emailUser) => {
+        if (emailErr || !emailUser) {
+          console.error('User not found by email either:', req.user.email);
+          return res.status(404).json({
+            success: false,
+            message: 'User not found. Please log in again.'
+          });
+        }
+        console.log('Found user by email, updating token user ID');
+        // Continue with the found user
+        processUserProfile(emailUser, res);
+      });
+      return;
+    }
+
+    console.log('User found:', user.email);
+    processUserProfile(user, res);
+  });
+});
+
+// Helper function to process user profile data
+function processUserProfile(user, res) {
+  const userId = user.id;
+
+  // Get registered events
+  db.all(`
+    SELECT e.*, r.status as registration_status, r.certificate_downloaded
+    FROM events e
+    JOIN registrations r ON e.id = r.event_id
+    WHERE r.user_id = ?
+    ORDER BY e.date DESC
+  `, [userId], (err, events) => {
+    if (err) {
+      console.error('Error fetching registered events:', err);
+      return res.status(500).json({
         success: false,
-        message: 'User not found'
+        message: 'Failed to fetch registered events'
       });
     }
 
-    // Get registered events
+    // Get notifications (increased limit and better ordering)
     db.all(`
-      SELECT e.*, r.status as registration_status, r.certificate_downloaded
-      FROM events e
-      JOIN registrations r ON e.id = r.event_id
-      WHERE r.user_id = ?
-      ORDER BY e.date DESC
-    `, [userId], (err, events) => {
+      SELECT id, title, message, type, read, created_at
+      FROM notifications
+      WHERE user_id = ?
+      ORDER BY read ASC, created_at DESC
+      LIMIT 50
+    `, [userId], (err, notifications) => {
       if (err) {
+        console.error('Error fetching notifications:', err);
         return res.status(500).json({
           success: false,
-          message: 'Failed to fetch registered events'
+          message: 'Failed to fetch notifications'
         });
       }
 
-      // Get notifications (increased limit and better ordering)
-      db.all(`
-        SELECT id, title, message, type, read, created_at
-        FROM notifications
-        WHERE user_id = ?
-        ORDER BY read ASC, created_at DESC
-        LIMIT 50
-      `, [userId], (err, notifications) => {
-        if (err) {
-          return res.status(500).json({
-            success: false,
-            message: 'Failed to fetch notifications'
-          });
-        }
-
-        res.json({
-          success: true,
-          user,
-          registeredEvents: events,
-          notifications
-        });
+      console.log('Profile data fetched successfully for user:', user.email);
+      res.json({
+        success: true,
+        user,
+        registeredEvents: events || [],
+        notifications: notifications || []
       });
     });
   });
-});
+}
 
 // Mark notification as read
 router.put('/notifications/:id/read', authenticateToken, (req, res) => {
@@ -146,18 +170,18 @@ router.delete('/notifications/:id', authenticateToken, (req, res) => {
   });
 });
 
-// Download certificate (only for registered users)
+// Download certificate (only for attended events)
 router.get('/certificate/:eventId', authenticateToken, (req, res) => {
   const { eventId } = req.params;
   const userId = req.user.id;
 
-  // Check if user is registered for the event
+  // Check if user attended the event
   db.get(`
-    SELECT r.id, e.title, e.date, e.club, u.name
+    SELECT r.id, e.title, e.date, e.club, u.name, r.status
     FROM registrations r
     JOIN events e ON r.event_id = e.id
     JOIN users u ON r.user_id = u.id
-    WHERE r.user_id = ? AND r.event_id = ? AND r.status IN ('registered','attended')
+    WHERE r.user_id = ? AND r.event_id = ? AND r.status = 'attended'
   `, [userId, eventId], (err, data) => {
     if (err) {
       return res.status(500).json({
@@ -169,16 +193,17 @@ router.get('/certificate/:eventId', authenticateToken, (req, res) => {
     if (!data) {
       return res.status(403).json({
         success: false,
-        message: 'Certificate not available. You must be registered for this event.'
+        message: 'Certificate not available. You must have attended this event.'
       });
     }
 
-    // Generate certificate (simplified version)
+    // Generate certificate data
     const certificateData = {
       participantName: data.name,
       eventTitle: data.title,
       eventDate: data.date,
-      club: data.club
+      club: data.club,
+      certificateId: `CERT-${eventId}-${Date.now().toString().slice(-6)}`
     };
 
     // Mark certificate as downloaded
@@ -190,7 +215,7 @@ router.get('/certificate/:eventId', authenticateToken, (req, res) => {
     res.json({
       success: true,
       certificate: certificateData,
-      message: 'Certificate data retrieved successfully'
+      message: 'Certificate ready for download'
     });
   });
 });

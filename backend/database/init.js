@@ -180,6 +180,9 @@ const initDatabase = () => {
 
     // Insert sample events
     insertSampleEvents(db);
+    
+    // Insert sample registrations and notifications for demo
+    insertSampleData(db);
 
     resolve();
   });
@@ -191,7 +194,7 @@ const insertSampleEvents = (db) => {
       id: '1',
       title: 'CodeSprint 2025',
       category: 'Tech',
-      date: 'March 15, 2025',
+      date: 'December 15, 2025',
       venue: 'C Block - Room 317',
       image: '/event-tech.svg',
       description: 'A 24-hour hackathon where innovation meets code. Build solutions for real-world problems.',
@@ -205,7 +208,7 @@ const insertSampleEvents = (db) => {
       id: '2',
       title: 'Cultural Fest 2025',
       category: 'Cultural',
-      date: 'March 20, 2025',
+      date: 'December 20, 2025',
       venue: 'APJ Audi',
       image: '/event-cultural.svg',
       description: 'Celebrate diversity through music, dance, and art. Showcase your talent!',
@@ -219,7 +222,7 @@ const insertSampleEvents = (db) => {
       id: '3',
       title: 'Inter-College Sports Meet',
       category: 'Sports',
-      date: 'March 25, 2025',
+      date: 'December 25, 2025',
       venue: 'Sports Complex',
       image: '/event-sports.svg',
       description: 'Compete in athletics, cricket, basketball, and more. Show your sporting spirit!',
@@ -233,7 +236,7 @@ const insertSampleEvents = (db) => {
       id: '4',
       title: 'AI & ML Workshop',
       category: 'Tech',
-      date: 'April 2, 2025',
+      date: 'December 28, 2025',
       venue: 'PG Block - Room 215',
       image: '/event-tech.jpg',
       description: 'Learn the fundamentals of AI and Machine Learning from industry experts.',
@@ -555,7 +558,7 @@ const insertSampleEvents = (db) => {
       id: '27',
       title: 'December Cultural Gala 2025',
       category: 'Cultural',
-      date: 'December 20, 2025',
+      date: 'December 22, 2025',
       venue: 'Main Auditorium',
       image: '/event-cultural.jpg',
       description: 'An evening of music, dance, and drama to celebrate the year.',
@@ -569,7 +572,7 @@ const insertSampleEvents = (db) => {
       id: '28',
       title: 'Year-End Sports Carnival 2025',
       category: 'Sports',
-      date: 'December 28, 2025',
+      date: 'December 30, 2025',
       venue: 'Sports Complex',
       image: '/event-sports.jpg',
       description: 'Multi-sport fun meet to wrap up the year with fitness and games.',
@@ -593,6 +596,99 @@ const insertSampleEvents = (db) => {
   });
 
   console.log('Sample events inserted');
+};
+
+const insertSampleData = (db) => {
+  // Add sample data for all users
+  db.all('SELECT id, email FROM users', [], (err, users) => {
+    if (err || !users || users.length === 0) return;
+    
+    users.forEach(user => {
+      const userId = user.id;
+    
+      // Sample registrations: 1 completed with certificate, 1 upcoming registered
+      const sampleRegistrations = [
+        {
+          id: require('uuid').v4(),
+          user_id: userId,
+          event_id: '16', // Web Development Bootcamp (completed event)
+          status: 'attended',
+          certificate_downloaded: true,
+          registration_data: JSON.stringify({
+            name: user.email.split('@')[0],
+            email: user.email,
+            phone: '+91 98765 43210',
+            rollNumber: user.email === 'admin@vnrvjiet.in' ? 'ADMIN001' : '21071A0501',
+            branch: 'CSE',
+            year: user.email === 'admin@vnrvjiet.in' ? 'Faculty' : '3rd Year',
+            additionalInfo: 'Completed successfully with certificate'
+          })
+        },
+        {
+          id: require('uuid').v4(),
+          user_id: userId,
+          event_id: '1', // CodeSprint 2025 (upcoming registered event)
+          status: 'registered',
+          certificate_downloaded: false,
+          registration_data: JSON.stringify({
+            name: user.email.split('@')[0],
+            email: user.email,
+            phone: '+91 98765 43210',
+            rollNumber: user.email === 'admin@vnrvjiet.in' ? 'ADMIN001' : '21071A0501',
+            branch: 'CSE',
+            year: user.email === 'admin@vnrvjiet.in' ? 'Faculty' : '3rd Year',
+            additionalInfo: 'Ready to code and innovate!'
+          })
+        }
+      ];
+    
+      // Insert sample registrations
+      sampleRegistrations.forEach(registration => {
+        db.run(`
+          INSERT OR IGNORE INTO registrations (id, user_id, event_id, status, certificate_downloaded, registration_data)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `, [registration.id, registration.user_id, registration.event_id, registration.status, registration.certificate_downloaded, registration.registration_data]);
+      });
+    
+      // Sample notifications for each user
+      const sampleNotifications = [
+        {
+          id: require('uuid').v4(),
+          title: '🎉 Welcome to Campus Events!',
+          message: 'Welcome to our event management platform! You have 1 completed event and 1 upcoming registration.',
+          type: 'success'
+        },
+        {
+          id: require('uuid').v4(),
+          title: '📜 Certificate Ready!',
+          message: 'Your certificate for "Web Development Bootcamp" is ready for download. 100% attendance achieved!',
+          type: 'success'
+        },
+        {
+          id: require('uuid').v4(),
+          title: '🚀 Upcoming Event Reminder',
+          message: 'Don\'t forget about "CodeSprint 2025" happening on December 15, 2025. Get ready to code!',
+          type: 'warning'
+        },
+        {
+          id: require('uuid').v4(),
+          title: '🎯 Achievement Unlocked',
+          message: 'Congratulations! You\'ve unlocked the "Event Attendee" achievement with 100% attendance rate.',
+          type: 'success'
+        }
+      ];
+    
+      // Insert sample notifications
+      sampleNotifications.forEach(notification => {
+        db.run(`
+          INSERT OR IGNORE INTO notifications (id, user_id, title, message, type, read)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `, [notification.id, userId, notification.title, notification.message, notification.type, false]);
+      });
+    });
+    
+    console.log('Sample user data inserted for all users');
+  });
 };
 
 module.exports = { db, initDatabase };

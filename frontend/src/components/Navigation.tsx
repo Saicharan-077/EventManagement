@@ -73,7 +73,12 @@ const Navigation = () => {
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center space-x-2">
+          <Link to="/" className="flex items-center space-x-3">
+            <img 
+              src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS3sizKdTZNaCf9ZEQdNJNWtjbfMa08Zeupdg&s" 
+              alt="VNR VJIET Logo" 
+              className="h-10 w-10 rounded-full"
+            />
             <div className="text-2xl font-bold">
               <span className="text-primary">Campus</span>{" "}
               <span className="text-secondary">Events</span>

@@ -68,11 +68,20 @@ const CertificateGenerator = ({ eventTitle, eventDate, club, participantName = "
 
       // Background gradient
       const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      gradient.addColorStop(0, "#1a1f2e");
-      gradient.addColorStop(0.5, "#2d3748");
-      gradient.addColorStop(1, "#1a365d");
+      gradient.addColorStop(0, "#0f172a");
+      gradient.addColorStop(0.3, "#1e293b");
+      gradient.addColorStop(0.7, "#334155");
+      gradient.addColorStop(1, "#475569");
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Add subtle pattern overlay
+      ctx.fillStyle = "rgba(59, 130, 246, 0.05)";
+      for (let i = 0; i < canvas.width; i += 50) {
+        for (let j = 0; j < canvas.height; j += 50) {
+          ctx.fillRect(i, j, 25, 25);
+        }
+      }
 
       // Border
       ctx.strokeStyle = "#3b82f6";
@@ -84,16 +93,23 @@ const CertificateGenerator = ({ eventTitle, eventDate, club, participantName = "
       ctx.lineWidth = 3;
       ctx.strokeRect(55, 55, canvas.width - 110, canvas.height - 110);
 
-      // Title
+      // Title with shadow effect
+      ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetX = 2;
+      ctx.shadowOffsetY = 2;
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 60px Poppins, sans-serif";
+      ctx.font = "bold 56px Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("CERTIFICATE OF PARTICIPATION", canvas.width / 2, 150);
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
 
       // College name
-      ctx.font = "32px Poppins, sans-serif";
-      ctx.fillStyle = "#3b82f6";
-      ctx.fillText("VNR VIGNANA JYOTHI INSTITUTE OF ENGINEERING & TECHNOLOGY", canvas.width / 2, 210);
+      ctx.font = "28px Arial, sans-serif";
+      ctx.fillStyle = "#60a5fa";
+      ctx.fillText("CAMPUS EVENTS - VNR VJIET", canvas.width / 2, 210);
 
       // Decorative line
       ctx.strokeStyle = "#f97316";
@@ -108,16 +124,23 @@ const CertificateGenerator = ({ eventTitle, eventDate, club, participantName = "
       ctx.font = "28px Poppins, sans-serif";
       ctx.fillText("This certificate is proudly presented to", canvas.width / 2, 320);
 
-      // Participant name
+      // Participant name with glow effect
+      ctx.shadowColor = "#3b82f6";
+      ctx.shadowBlur = 15;
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 48px Poppins, sans-serif";
-      ctx.fillText(userData.user.name, canvas.width / 2, 400);
+      ctx.font = "bold 48px Arial, sans-serif";
+      ctx.fillText(userData.user.name || participantName, canvas.width / 2, 400);
+      ctx.shadowBlur = 0;
 
-      // Underline for name
-      ctx.strokeStyle = "#3b82f6";
-      ctx.lineWidth = 2;
+      // Underline for name with gradient
+      const nameWidth = ctx.measureText(userData.user.name || participantName).width;
+      const nameGradient = ctx.createLinearGradient((canvas.width - nameWidth) / 2, 415, (canvas.width + nameWidth) / 2, 415);
+      nameGradient.addColorStop(0, "#3b82f6");
+      nameGradient.addColorStop(0.5, "#f97316");
+      nameGradient.addColorStop(1, "#3b82f6");
+      ctx.strokeStyle = nameGradient;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      const nameWidth = ctx.measureText(userData.user.name).width;
       ctx.moveTo((canvas.width - nameWidth) / 2, 415);
       ctx.lineTo((canvas.width + nameWidth) / 2, 415);
       ctx.stroke();
@@ -127,16 +150,24 @@ const CertificateGenerator = ({ eventTitle, eventDate, club, participantName = "
       ctx.font = "26px Poppins, sans-serif";
       ctx.fillText("for participating in", canvas.width / 2, 470);
 
-      // Event title
-      ctx.fillStyle = "#f97316";
-      ctx.font = "bold 38px Poppins, sans-serif";
+      // Event title with glow
+      ctx.shadowColor = "#f97316";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#fb923c";
+      ctx.font = "bold 36px Arial, sans-serif";
       ctx.fillText(eventTitle, canvas.width / 2, 530);
+      ctx.shadowBlur = 0;
 
       // Event details
-      ctx.fillStyle = "#e5e7eb";
-      ctx.font = "24px Poppins, sans-serif";
+      ctx.fillStyle = "#d1d5db";
+      ctx.font = "22px Arial, sans-serif";
       ctx.fillText(`Organized by ${club}`, canvas.width / 2, 580);
-      ctx.fillText(`Date: ${eventDate}`, canvas.width / 2, 620);
+      ctx.fillText(`Date: ${new Date(eventDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, canvas.width / 2, 620);
+      
+      // Add certificate ID
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "16px Arial, sans-serif";
+      ctx.fillText(`Certificate ID: CERT-${eventId}-${Date.now().toString().slice(-6)}`, canvas.width / 2, 660);
 
       // Signature lines
       ctx.strokeStyle = "#6b7280";

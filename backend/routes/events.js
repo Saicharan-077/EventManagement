@@ -373,19 +373,19 @@ router.post('/:id/register', authenticateToken, (req, res) => {
             {
               id: uuidv4(),
               title: '🎉 Registration Successful!',
-              message: `You've successfully registered for "${event.title}". Check your email for confirmation details.`,
+              message: `You've successfully registered for "${event.title}". Get ready for an amazing December event!`,
               type: 'success'
             },
             {
               id: uuidv4(),
-              title: '📅 Event Reminder',
-              message: `Don't forget about "${event.title}" on ${event.date}. Mark your calendar!`,
+              title: '📅 December Event Reminder',
+              message: `Don't forget about "${event.title}" on ${new Date(event.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. Mark your calendar!`,
               type: 'info'
             },
             {
               id: uuidv4(),
-              title: '💡 What to Expect',
-              message: `Get ready for an amazing experience at "${event.title}". Bring your enthusiasm and be prepared to learn!`,
+              title: '🎄 End Year with Impact',
+              message: `Make your December memorable with "${event.title}". Bring your enthusiasm and network with fellow students!`,
               type: 'info'
             }
           ];

@@ -218,8 +218,10 @@ router.post('/firebase', (req, res) => {
       return res.status(400).json({ success: false, message: 'Email is required' });
     }
 
-    db.get('SELECT * FROM users WHERE google_id = ? OR email = ? LIMIT 1', [googleId || null, email], (err, user) => {
+    // First check by email, then by google_id
+    db.get('SELECT * FROM users WHERE email = ? LIMIT 1', [email], (err, user) => {
       if (err) {
+        console.error('Database error in firebase auth:', err);
         return res.status(500).json({ success: false, message: 'Database error' });
       }
 
@@ -229,31 +231,66 @@ router.post('/firebase', (req, res) => {
           process.env.JWT_SECRET,
           { expiresIn: process.env.JWT_EXPIRE }
         );
-        return res.json({ success: true, token, user: { id: u.id, email: u.email, name: u.name, role: u.role } });
+        console.log('Firebase auth successful for user:', u.email);
+        return res.json({ 
+          success: true, 
+          token, 
+          user: { id: u.id, email: u.email, name: u.name, role: u.role, profile_image: u.profile_image } 
+        });
       };
 
       if (user) {
+        // Update google_id if not set
         if (!user.google_id && googleId) {
-          db.run('UPDATE users SET google_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [googleId, user.id], () => finish(user));
+          db.run('UPDATE users SET google_id = ?, name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', 
+            [googleId, name || user.name, user.id], 
+            (updateErr) => {
+              if (updateErr) {
+                console.error('Error updating user google_id:', updateErr);
+              }
+              finish({ ...user, name: name || user.name, google_id: googleId });
+            }
+          );
         } else {
-          finish(user);
+          // Update name if provided
+          if (name && name !== user.name) {
+            db.run('UPDATE users SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', 
+              [name, user.id], 
+              (updateErr) => {
+                if (updateErr) {
+                  console.error('Error updating user name:', updateErr);
+                }
+                finish({ ...user, name });
+              }
+            );
+          } else {
+            finish(user);
+          }
         }
       } else {
+        // Create new user
         const userId = uuidv4();
         const role = email === 'admin@vnrvjiet.in' ? 'admin' : 'candidate';
+        const userName = name || email.split('@')[0];
+        
+        console.log('Creating new user:', { userId, email, userName, role });
+        
         db.run(
-          'INSERT INTO users (id, email, password, name, role, google_id) VALUES (?, ?, NULL, ?, ?, ?)',
-          [userId, email, name || email.split('@')[0], role, googleId || null],
-          (insertErr) => {
+          'INSERT INTO users (id, email, password, name, role, google_id, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+          [userId, email, userName, role, googleId || null],
+          function(insertErr) {
             if (insertErr) {
+              console.error('Error creating user:', insertErr);
               return res.status(500).json({ success: false, message: 'Failed to create user' });
             }
-            finish({ id: userId, email, name: name || email.split('@')[0], role });
+            console.log('User created successfully:', userId);
+            finish({ id: userId, email, name: userName, role, google_id: googleId });
           }
         );
       }
     });
   } catch (error) {
+    console.error('Firebase auth error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });

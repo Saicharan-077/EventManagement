@@ -6,18 +6,21 @@ import { Card, CardContent } from "./ui/card";
 import { useState } from "react";
 
 interface EventCardProps {
-  id: number;
-  title: string;
-  category: string;
-  date: string;
-  venue: string;
-  image: string;
-  description: string;
+  event: {
+    id: number;
+    title: string;
+    category: string;
+    date: string;
+    venue: string;
+    image: string;
+    description: string;
+  };
   isRegistered?: boolean;
   registrationStatus?: string;
 }
 
-const EventCard = ({ id, title, category, date, venue, image, description, isRegistered, registrationStatus }: EventCardProps) => {
+const EventCard = ({ event, isRegistered, registrationStatus }: EventCardProps) => {
+  const { id, title, category, date, venue, image, description } = event;
   const getCategoryColor = (category: string) => {
     switch (category.toLowerCase()) {
       case "tech":
